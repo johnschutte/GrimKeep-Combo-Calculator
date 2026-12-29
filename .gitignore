@@ -1,0 +1,8 @@
+bin/
+obj/
+dist/
+.freebuff/
+.tools/
+*.user
+*.suo
+.vs/
