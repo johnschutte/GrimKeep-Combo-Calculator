@@ -66,6 +66,7 @@ public sealed class OverlayBehaviour : MonoBehaviour
     private float _lastGuiErrorTime;
     private string _lastLoggedSnapshot = "";
     private string _lastStateLog = "";
+    private string _lastUpdateLog = "";
 
     public OverlayBehaviour(IntPtr pointer) : base(pointer)
     {
@@ -75,6 +76,8 @@ public sealed class OverlayBehaviour : MonoBehaviour
     {
         try
         {
+            CheckForUpdateNotice();
+
             if (ComboCalculatorPlugin.ShowOverlay == null || !ComboCalculatorPlugin.ShowOverlay.Value)
             {
                 Hide();
@@ -189,6 +192,26 @@ public sealed class OverlayBehaviour : MonoBehaviour
             _preview = null;
             _previewSnapshot = "";
             ComboCalculatorPlugin.ModLog.LogDebug($"Overlay update skipped: {ex.GetType().Name}");
+        }
+    }
+
+    private void CheckForUpdateNotice()
+    {
+        try
+        {
+            UpdateChecker.Poll();
+            if (UpdateChecker.IsUpdateAvailable(out string latestVersion))
+            {
+                string notice = $"Update v{latestVersion} is available: {UpdateChecker.ReleasePageUrl}";
+                if (notice != _lastUpdateLog)
+                {
+                    _lastUpdateLog = notice;
+                    ComboCalculatorPlugin.ModLog.LogInfo(notice);
+                }
+            }
+        }
+        catch
+        {
         }
     }
 
@@ -431,6 +454,14 @@ public sealed class OverlayBehaviour : MonoBehaviour
         y = DrawWrapped(left, y, contentWidth, "Status effects are applied to the Attack and Defense totals above", 10f * scale, FontStyle.Italic, MutedText, draw);
         y += 4f * scale;
         y = DrawWrapped(left, y, contentWidth, "Live preview with item bonuses · updates as you pick dice", 10f * scale, FontStyle.Normal, MutedText, draw);
+
+        if (UpdateChecker.IsUpdateAvailable(out string updateVersion))
+        {
+            y += 4f * scale;
+            y = DrawWrapped(left, y, contentWidth, $"Update available: v{updateVersion}", 11f * scale, FontStyle.Bold, Gold, draw);
+            y = DrawWrapped(left, y, contentWidth, UpdateChecker.ReleasePageUrl, 10f * scale, FontStyle.Normal, WarningColor, draw);
+        }
+
         y += 14f * scale;
 
         return y - panelY;

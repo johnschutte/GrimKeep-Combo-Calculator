@@ -10,7 +10,7 @@ public sealed class ComboCalculatorPlugin : BasePlugin
 {
     public const string PluginGuid = "grimkeep.combocalculator";
     public const string PluginName = "GrimKeep Combo Calculator";
-    public const string PluginVersion = "1.8.0";
+    public const string PluginVersion = "1.9.0";
 
     internal static ManualLogSource ModLog { get; private set; }
     internal static ConfigFile ModConfig { get; private set; }
@@ -56,6 +56,7 @@ public sealed class ComboCalculatorPlugin : BasePlugin
             "Saved overlay minimum height before screen scaling. -1 grows to fit the content. Drag the bottom-right corner to resize.");
 
         AddComponent<OverlayBehaviour>();
+        UpdateChecker.Start();
         Log.LogInfo($"{PluginName} v{PluginVersion} loaded. Overlay reads live combat values and triggered item bonuses.");
     }
 

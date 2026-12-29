@@ -123,8 +123,14 @@ if ($null -ne $installed -and $installed -ge $latest -and -not $Force) {
 
 if ($Check) {
     Write-Host ""
-    Write-Host "Update available: v$latest (installed: $installedText)."
-    Write-Host "Close GrimKeep, then run Update.cmd to install it."
+    if ($null -ne $installed -and $installed -ge $latest) {
+        Write-Host "You already have the latest version (v$latest)."
+        Write-Host "Run Update.cmd without -Check to install v$latest again."
+    }
+    else {
+        Write-Host "Update available: v$latest (installed: $installedText)."
+        Write-Host "Close GrimKeep, then run Update.cmd to install it."
+    }
     exit 0
 }
 
@@ -146,7 +152,9 @@ if ($null -eq $asset) {
     Stop-WithError "The latest release (v$latest) has no mod zip file. Download it from $releasesPage."
 }
 
+$reinstalling = $false
 if ($null -ne $installed -and $installed -ge $latest) {
+    $reinstalling = $true
     Write-Host "    Reinstalling v$latest because -Force was given."
 }
 
@@ -228,7 +236,10 @@ finally {
 
 Write-Host "    Installed: $target"
 Write-Host ""
-if ($null -ne $installed) {
+if ($reinstalling) {
+    Write-Host "Done. GrimKeep Combo Calculator v$latest was reinstalled."
+}
+elseif ($null -ne $installed) {
     Write-Host "Done. GrimKeep Combo Calculator was updated from v$installed to v$latest."
 }
 else {
