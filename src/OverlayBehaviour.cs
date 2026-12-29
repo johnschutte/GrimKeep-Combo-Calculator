@@ -200,14 +200,29 @@ public sealed class OverlayBehaviour : MonoBehaviour
         try
         {
             UpdateChecker.Poll();
-            if (UpdateChecker.IsUpdateAvailable(out string latestVersion))
+            string status = UpdateChecker.GetStatus();
+            if (string.IsNullOrEmpty(status) || status == _lastUpdateLog)
             {
-                string notice = $"Update v{latestVersion} is available: {UpdateChecker.ReleasePageUrl}";
-                if (notice != _lastUpdateLog)
+                return;
+            }
+
+            _lastUpdateLog = status;
+            if (status.StartsWith("ok:", StringComparison.Ordinal))
+            {
+                string latest = status.Substring(3);
+                if (UpdateChecker.IsUpdateAvailable(out string updateVersion))
                 {
-                    _lastUpdateLog = notice;
-                    ComboCalculatorPlugin.ModLog.LogInfo(notice);
+                    ComboCalculatorPlugin.ModLog.LogInfo($"Update v{updateVersion} is available: {UpdateChecker.ReleasePageUrl}");
                 }
+                else
+                {
+                    ComboCalculatorPlugin.ModLog.LogInfo($"Update check OK. Installed v{ComboCalculatorPlugin.PluginVersion}; latest GitHub release is v{latest}.");
+                }
+            }
+            else
+            {
+                string reason = status.Substring(status.IndexOf(':') + 1);
+                ComboCalculatorPlugin.ModLog.LogInfo($"Update check failed ({reason}). The mod tries again later.");
             }
         }
         catch

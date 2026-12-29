@@ -20,6 +20,7 @@ internal static class UpdateChecker
     private static readonly object Gate = new object();
     private static DateTime _nextCheckUtc = DateTime.MaxValue;
     private static volatile string _latestVersion;
+    private static volatile string _status;
     private static int _checkRunning;
 
     /// <summary>Enables periodic checks. The first check starts on the first Poll call.</summary>
@@ -56,10 +57,14 @@ internal static class UpdateChecker
             try
             {
                 ok = RunCheck();
+                if (!ok)
+                {
+                    _status = "error:the GitHub release has an unexpected format";
+                }
             }
-            catch
+            catch (Exception ex)
             {
-                ok = false;
+                _status = "error:" + ex.GetType().Name;
             }
             finally
             {
@@ -71,6 +76,14 @@ internal static class UpdateChecker
                 Interlocked.Exchange(ref _checkRunning, 0);
             }
         });
+    }
+
+    /// <summary>
+    /// Last check result: "ok:&lt;version&gt;", "error:&lt;reason&gt;", or null before the first check ends.
+    /// </summary>
+    internal static string GetStatus()
+    {
+        return _status;
     }
 
     /// <summary>True when the latest known GitHub release is newer than this build.</summary>
@@ -109,6 +122,7 @@ internal static class UpdateChecker
             }
 
             _latestVersion = latest.ToString();
+            _status = "ok:" + latest.ToString();
             return true;
         }
     }

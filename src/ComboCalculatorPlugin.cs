@@ -10,7 +10,7 @@ public sealed class ComboCalculatorPlugin : BasePlugin
 {
     public const string PluginGuid = "grimkeep.combocalculator";
     public const string PluginName = "GrimKeep Combo Calculator";
-    public const string PluginVersion = "1.9.0";
+    public const string PluginVersion = "1.9.1";
 
     internal static ManualLogSource ModLog { get; private set; }
     internal static ConfigFile ModConfig { get; private set; }

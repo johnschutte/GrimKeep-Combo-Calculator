@@ -20,7 +20,7 @@ GrimKeep has no Linux version. On Linux and Steam Deck, Steam runs the Windows v
 ### Use the installer (recommended)
 
 1. Close GrimKeep.
-2. Extract `GrimKeepComboCalculator-v1.9.0.zip` to any folder.
+2. Extract `GrimKeepComboCalculator-v1.9.1.zip` to any folder.
 3. Open the `GrimKeepComboCalculator` folder and double-click `Install.cmd`.
 4. The installer finds your GrimKeep folder from Steam. If it cannot find the game, it asks for the folder that contains `GrimKeep.exe` (`Steam → GrimKeep → Manage → Browse local files`).
 5. If BepInEx 6 IL2CPP is missing, the installer asks to download and install the latest official build from <https://builds.bepinex.dev/projects/bepinex_be>. Press Enter or type `Y` to continue. This step needs an internet connection.
@@ -62,13 +62,19 @@ Steam runs GrimKeep on Linux and Steam Deck with Proton. Install the Windows x64
 1. Close GrimKeep.
 2. Find the game folder. In Steam, right-click GrimKeep, choose **Manage**, then **Browse local files**. On Linux it is usually `~/.steam/steam/steamapps/common/GrimKeep`. On a Steam Deck microSD card it is under `/run/media/mmcblk0p1/steamapps/common/GrimKeep` or `/run/media/deck/`. On a Steam Deck, switch to Desktop Mode to use the file manager or Konsole.
 3. Install BepInEx 6 IL2CPP for Windows x64. Download `BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.*.zip` from <https://builds.bepinex.dev/projects/bepinex_be> and extract it into the game folder. The folder must then contain `winhttp.dll`, `doorstop_config.ini`, and the `BepInEx` folder next to `GrimKeep.exe`.
-4. Copy `BepInEx/plugins/GrimKeepComboCalculator.dll` from the extracted mod zip into `<GrimKeep>/BepInEx/plugins/`. Create the `plugins` folder if it does not exist. For example, in a terminal:
+4. In a terminal, go to the extracted release zip folder (the folder with `install.sh` and `Update.cmd`) and run:
 
    ```bash
-   GAME="$HOME/.steam/steam/steamapps/common/GrimKeep"
-   mkdir -p "$GAME/BepInEx/plugins"
-   cp GrimKeepComboCalculator/BepInEx/plugins/GrimKeepComboCalculator.dll "$GAME/BepInEx/plugins/"
+   bash install.sh
    ```
+
+   The script finds the GrimKeep folder in the usual Steam folders. If it cannot find the game, pass the folder:
+
+   ```bash
+   bash install.sh --game-dir "$HOME/.steam/steam/steamapps/common/GrimKeep"
+   ```
+
+   The script copies `BepInEx/plugins/GrimKeepComboCalculator.dll` into the game folder and does not change anything else. BepInEx must be installed first (step 3). The scripts work in Steam's Proton (Steam Play) folder layout: `~/.steam/steam`, `~/.local/share/Steam`, Flatpak Steam, and the usual Steam Deck SD card folders.
 
 5. In Steam, open GrimKeep **Properties**, **General**, **Launch options**, and enter:
 
@@ -115,6 +121,27 @@ Other options:
 - `Update.cmd -Force` installs the latest version again, even if it is already installed.
 
 If your existing install came from a v1.7.0 or older zip, that folder has no `Update.cmd`, and its DLL has no in-game update notice. Download the latest release zip once, then run its `Update.cmd`. You can also run `Install.cmd` from the new zip: it replaces the DLL and keeps your config and saves. The new zip includes `Update.cmd` for later updates, and the new DLL shows the in-game notice.
+
+### Update on Linux and Steam Deck
+
+On Linux and Steam Deck, use `update.sh` in the extracted release zip folder. It needs `curl`, `unzip`, `sha256sum`, and `cmp` (they are installed by default on SteamOS).
+
+1. Close GrimKeep.
+2. In a terminal, go to the extracted release zip folder and run:
+
+   ```bash
+   bash update.sh
+   ```
+
+3. The script finds the GrimKeep folder the same way as `install.sh`. It downloads the latest release zip and its checksum from GitHub, checks the SHA-256 checksum, and compares the new `GrimKeepComboCalculator.dll` with the installed one. It replaces the DLL only when the files differ, and it does not change BepInEx, your config, or your saves. It needs an internet connection.
+
+Options:
+
+- `bash update.sh --check` shows whether a newer version exists and changes nothing.
+- `bash update.sh --force` installs the latest DLL again, even if it is already installed.
+- `bash update.sh --game-dir "<path>"` uses a specific GrimKeep folder.
+
+The script does not show the installed version number. It compares the installed DLL with the latest release file instead.
 
 To update without the updater, download the latest `GrimKeepComboCalculator-v*.zip` from <https://github.com/johnschutte/GrimKeep-Combo-Calculator/releases> and run `Install.cmd`, or replace `BepInEx\plugins\GrimKeepComboCalculator.dll` with the DLL from the zip.
 
@@ -203,7 +230,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Deploy
 
 If `dotnet` is not on your PATH, pass its full path with `-Dotnet "<path>\dotnet.exe"` to `build.ps1`.
 
-The built plugin is in `bin\Release\net6.0\GrimKeepComboCalculator.dll` and is copied to `dist\GrimKeepComboCalculator\BepInEx\plugins\`. The same build also makes the release package `dist\GrimKeepComboCalculator-v<version>.zip` and its checksum file `dist\GrimKeepComboCalculator-v<version>.zip.sha256`. The version comes from `<Version>` in `GrimKeepComboCalculator.csproj`; keep it the same as `PluginVersion` in `src\ComboCalculatorPlugin.cs`.
+The built plugin is in `bin\Release\net6.0\GrimKeepComboCalculator.dll` and is copied to `dist\GrimKeepComboCalculator\BepInEx\plugins\`. The same build also makes the release package `dist\GrimKeepComboCalculator-v<version>.zip` and its checksum file `dist\GrimKeepComboCalculator-v<version>.zip.sha256`. The package includes the Windows and Linux install, update, and uninstall files (`Install.cmd`, `Update.cmd`, `Uninstall.cmd`, `install.sh`, `update.sh`, `installer\*`). Zip entry names use `/` so that `unzip` on Linux extracts the same folders as Windows. The version comes from `<Version>` in `GrimKeepComboCalculator.csproj`; keep it the same as `PluginVersion` in `src\ComboCalculatorPlugin.cs`.
 
 If GrimKeep installs somewhere else, pass `-GameDir "<path>"` (PowerShell script) or `-p:GameDir="<path>"` (`dotnet build`).
 
@@ -213,7 +240,8 @@ If GrimKeep installs somewhere else, pass `-GameDir "<path>"` (PowerShell script
 - The preview supports the common effect types that change Mult, Dice Points, Combo Points, Defense, Health, Gold, Max Health, direct player health, and direct enemy damage. Other triggered effects, chance-based effects, and effects outside the modeled phases are shown with the `Not in total:` warning and are not added to the numeric totals. Enemy Health percentage effects are shown as text and are not part of your Attack total.
 - Verified against live Attack and Defend turns: Attack damage (including combo dice Dice Points, Mult bonuses, and Burning Torch Health cost), Defense (including slot order and the Wolf Tooth Necklace penalty), Gold from a Gold die, Poison damage on the enemy and on the player, the Deadly, Strong, and Armored status effects (1 and 2 stacks; Armored on the player and on the enemy), an item that grants Strong during the turn (Bag of Strength), and Strong Dice's Combo Points +10 all matched the game's results. Also verified in a live turn: Poison Dice with Gambler's Grogg applied 2 stacks (1 activation becomes 2), Bag of Poison applied 1 stack with 4 or more dice in combos, Gemstudded Gorget counted the projected status (Mult 1 → 2), and the projected poison stacks matched the enemy's Poison stacks in the game.
 - The GitHub updater (`Update.cmd`) was tested with a test game folder that had the v1.7.0 DLL: the version check, the download with checksum check, the DLL replacement from v1.7.0 to v1.9.0, `-Check`, `-Force`, and the up-to-date case all worked. An update run with the real game folder was not tested.
-- The in-game update notice was not checked inside the game. Its version comparison and GitHub response parsing were checked, and the plugin builds with it.
+- The in-game update check was checked inside the game: the log shows `Update check OK. Installed v<version>; latest GitHub release is v<latest>.` or `Update v<latest> is available: <link>`. If GitHub does not answer, the log shows `Update check failed (<reason>).` and the mod tries again later.
+- The Linux scripts (`install.sh`, `update.sh`) were tested in Git Bash on Windows with a test game folder: `--game-dir`, install, `--check`, update, `--force`, and the up-to-date case. They were not tested on Linux, Steam Deck, or Proton.
 - It is built for the current Steam PC build (game version 1.5.5295, Unity 6000.3.18f1). A game update can rename a game class. If that happens, rebuild so BepInEx regenerates interop files, then update the member names in `src/` if needed.
 - BepInEx shows its own console window by default. Set `[Logging.Console] Enabled = false` in `BepInEx\config\BepInEx.cfg` to hide it.
 - The panel labels are English. Combo names come from the game and may follow the game's language setting.

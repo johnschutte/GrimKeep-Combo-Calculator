@@ -25,10 +25,11 @@ Write-Host "Plugin copied to: $distDir"
 $packageDir = Join-Path $projectRoot "dist\GrimKeepComboCalculator"
 $packageInstallerDir = Join-Path $packageDir "installer"
 New-Item -ItemType Directory -Force -Path $packageInstallerDir | Out-Null
-foreach ($name in @("Install.cmd", "Uninstall.cmd", "Update.cmd", "README.md")) {
+foreach ($name in @("Install.cmd", "Uninstall.cmd", "Update.cmd", "install.sh", "update.sh", "README.md")) {
     Copy-Item (Join-Path $projectRoot $name) (Join-Path $packageDir $name) -Force
 }
 Copy-Item (Join-Path $projectRoot "installer\*.ps1") $packageInstallerDir -Force
+Copy-Item (Join-Path $projectRoot "installer\*.sh") $packageInstallerDir -Force
 Write-Host "Installer files copied to: $packageDir"
 
 $versionMatch = [regex]::Match((Get-Content -LiteralPath $project -Raw), '<Version>([^<]+)</Version>')
@@ -41,8 +42,19 @@ $zipPath = Join-Path $projectRoot "dist\$zipName"
 if (Test-Path -LiteralPath $zipPath) {
     Remove-Item -LiteralPath $zipPath -Force
 }
+Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-[System.IO.Compression.ZipFile]::CreateFromDirectory($packageDir, $zipPath, [System.IO.Compression.CompressionLevel]::Optimal, $false)
+$archive = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Create)
+try {
+    # Use forward slashes in entry names so that unzip on Linux extracts the same folders as Windows.
+    foreach ($file in (Get-ChildItem -LiteralPath $packageDir -Recurse -File | Sort-Object FullName)) {
+        $entryName = $file.FullName.Substring($packageDir.Length + 1).Replace('\', '/')
+        [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $entryName, [System.IO.Compression.CompressionLevel]::Optimal)
+    }
+}
+finally {
+    $archive.Dispose()
+}
 $hash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
 Set-Content -LiteralPath ($zipPath + ".sha256") -Value "$hash  $zipName" -Encoding ASCII
 Write-Host "Release package: $zipPath"
