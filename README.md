@@ -2,6 +2,8 @@
 
 An in-game overlay for **GrimKeep** on Steam/PC. It shows the projected Attack and Defense values for the current dice selection before you commit the turn, including the item, consumable, dice, and bonus effects that will apply when the turn resolves.
 
+Project home and releases: <https://github.com/johnschutte/GrimKeep-Combo-Calculator>
+
 - **Attack:** final damage, Dice Points, Combo Points, and the full Mult, plus the active attack combos and each bonus that changes the result.
 - **Defense:** final Defense, including item bonuses and other Defense effects, plus the active defense combos.
 - **Costs and other effects:** Health costs, Gold changes, and other triggered effects are listed with their source. For example, Burning Torch shows `Mult +4` and `Health -8` for four dice in combos, plus a `Health 200 → 192` summary. A Gold die shows `Gold +10` and `Gold 200 → 210`.
@@ -18,7 +20,7 @@ GrimKeep has no Linux version. On Linux and Steam Deck, Steam runs the Windows v
 ### Use the installer (recommended)
 
 1. Close GrimKeep.
-2. Extract `GrimKeepComboCalculator-v1.7.0.zip` to any folder.
+2. Extract `GrimKeepComboCalculator-v1.8.0.zip` to any folder.
 3. Open the `GrimKeepComboCalculator` folder and double-click `Install.cmd`.
 4. The installer finds your GrimKeep folder from Steam. If it cannot find the game, it asks for the folder that contains `GrimKeep.exe` (`Steam → GrimKeep → Manage → Browse local files`).
 5. If BepInEx 6 IL2CPP is missing, the installer asks to download and install the latest official build from <https://builds.bepinex.dev/projects/bepinex_be>. Press Enter or type `Y` to continue. This step needs an internet connection.
@@ -84,6 +86,35 @@ On Linux, the config file is in `<GrimKeep>/BepInEx/config/grimkeep.combocalcula
 To uninstall on Linux, delete `<GrimKeep>/BepInEx/plugins/GrimKeepComboCalculator.dll` and, if you want, `<GrimKeep>/BepInEx/config/grimkeep.combocalculator.cfg`. To remove BepInEx too, delete `winhttp.dll`, `doorstop_config.ini`, `.doorstop_version`, and the `BepInEx` folder from the game folder, but only if no other mod uses BepInEx. Do not delete any other game files.
 
 Drag the panel by its header to move it. Drag the bottom-right corner (marked `//`) to resize it. The position and size are saved when you release the mouse and are restored the next time the panel appears. Long lines wrap to the panel width, and the panel height grows to fit the wrapped text. You can also edit `PanelX` and `PanelY` in `BepInEx\config\grimkeep.combocalculator.cfg` (screen pixels; `-1` uses the default position), and `PanelWidth` and `PanelHeight` (size before screen scaling; `-1` uses the default width and an automatic height). To turn the overlay off, set `Enabled = false` in the same file, or remove the plugin DLL.
+
+## Update
+
+Existing installs can update from GitHub. The updater downloads the latest release from <https://github.com/johnschutte/GrimKeep-Combo-Calculator/releases/latest>, checks its SHA-256 checksum, and replaces only `GrimKeepComboCalculator.dll`. It does not change BepInEx, your config, or your saves. It needs an internet connection.
+
+### Use the updater (recommended)
+
+1. Close GrimKeep.
+2. In the `GrimKeepComboCalculator` folder from the release zip, double-click `Update.cmd`.
+3. The updater finds your GrimKeep folder the same way as the installer and reads the installed mod version.
+4. It checks the latest release on GitHub.
+   - If the mod is already up to date, it says so and changes nothing.
+   - If a newer version exists, it downloads the release zip, checks the checksum, and copies the new `GrimKeepComboCalculator.dll` into `<GrimKeep>\BepInEx\plugins\`.
+5. Start GrimKeep.
+
+To point the updater at a specific game folder, open Command Prompt in the extracted folder and run:
+
+```bat
+Update.cmd -GameDir "D:\SteamLibrary\steamapps\common\GrimKeep"
+```
+
+Other options:
+
+- `Update.cmd -Check` shows whether a newer version exists and changes nothing.
+- `Update.cmd -Force` installs the latest version again, even if it is already installed.
+
+If your existing install came from a v1.7.0 or older zip, that folder has no `Update.cmd`. Download the latest release zip once, then run its `Update.cmd`. You can also run `Install.cmd` from the new zip: it replaces the DLL and keeps your config and saves. The new zip includes `Update.cmd` for later updates.
+
+To update without the updater, download the latest `GrimKeepComboCalculator-v*.zip` from <https://github.com/johnschutte/GrimKeep-Combo-Calculator/releases> and run `Install.cmd`, or replace `BepInEx\plugins\GrimKeepComboCalculator.dll` with the DLL from the zip.
 
 ## Uninstall
 
@@ -170,7 +201,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Deploy
 
 If `dotnet` is not on your PATH, pass its full path with `-Dotnet "<path>\dotnet.exe"` to `build.ps1`.
 
-The built plugin is in `bin\Release\net6.0\GrimKeepComboCalculator.dll` and is copied to `dist\GrimKeepComboCalculator\BepInEx\plugins\`.
+The built plugin is in `bin\Release\net6.0\GrimKeepComboCalculator.dll` and is copied to `dist\GrimKeepComboCalculator\BepInEx\plugins\`. The same build also makes the release package `dist\GrimKeepComboCalculator-v<version>.zip` and its checksum file `dist\GrimKeepComboCalculator-v<version>.zip.sha256`. The version comes from `<Version>` in `GrimKeepComboCalculator.csproj`; keep it the same as `PluginVersion` in `src\ComboCalculatorPlugin.cs`.
 
 If GrimKeep installs somewhere else, pass `-GameDir "<path>"` (PowerShell script) or `-p:GameDir="<path>"` (`dotnet build`).
 
@@ -179,6 +210,7 @@ If GrimKeep installs somewhere else, pass `-GameDir "<path>"` (PowerShell script
 - Single-player, offline use only. The mod does not edit saves and does not change combat results; it only reads values and draws the overlay.
 - The preview supports the common effect types that change Mult, Dice Points, Combo Points, Defense, Health, Gold, Max Health, direct player health, and direct enemy damage. Other triggered effects, chance-based effects, and effects outside the modeled phases are shown with the `Not in total:` warning and are not added to the numeric totals. Enemy Health percentage effects are shown as text and are not part of your Attack total.
 - Verified against live Attack and Defend turns: Attack damage (including combo dice Dice Points, Mult bonuses, and Burning Torch Health cost), Defense (including slot order and the Wolf Tooth Necklace penalty), Gold from a Gold die, Poison damage on the enemy and on the player, the Deadly, Strong, and Armored status effects (1 and 2 stacks; Armored on the player and on the enemy), an item that grants Strong during the turn (Bag of Strength), and Strong Dice's Combo Points +10 all matched the game's results. Also verified in a live turn: Poison Dice with Gambler's Grogg applied 2 stacks (1 activation becomes 2), Bag of Poison applied 1 stack with 4 or more dice in combos, Gemstudded Gorget counted the projected status (Mult 1 → 2), and the projected poison stacks matched the enemy's Poison stacks in the game.
+- The GitHub updater (`Update.cmd`) was tested against the v1.8.0 release with a test game folder that had the v1.7.0 DLL: the version check, the download with checksum check, the DLL replacement from v1.7.0 to v1.8.0, the `-Check` option, and the up-to-date case all worked. An update run with the real game folder was not tested.
 - It is built for the current Steam PC build (game version 1.5.5295, Unity 6000.3.18f1). A game update can rename a game class. If that happens, rebuild so BepInEx regenerates interop files, then update the member names in `src/` if needed.
 - BepInEx shows its own console window by default. Set `[Logging.Console] Enabled = false` in `BepInEx\config\BepInEx.cfg` to hide it.
 - The panel labels are English. Combo names come from the game and may follow the game's language setting.

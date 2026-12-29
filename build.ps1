@@ -25,11 +25,27 @@ Write-Host "Plugin copied to: $distDir"
 $packageDir = Join-Path $projectRoot "dist\GrimKeepComboCalculator"
 $packageInstallerDir = Join-Path $packageDir "installer"
 New-Item -ItemType Directory -Force -Path $packageInstallerDir | Out-Null
-foreach ($name in @("Install.cmd", "Uninstall.cmd", "README.md")) {
+foreach ($name in @("Install.cmd", "Uninstall.cmd", "Update.cmd", "README.md")) {
     Copy-Item (Join-Path $projectRoot $name) (Join-Path $packageDir $name) -Force
 }
 Copy-Item (Join-Path $projectRoot "installer\*.ps1") $packageInstallerDir -Force
 Write-Host "Installer files copied to: $packageDir"
+
+$versionMatch = [regex]::Match((Get-Content -LiteralPath $project -Raw), '<Version>([^<]+)</Version>')
+if (-not $versionMatch.Success) {
+    throw "Version was not found in the project file."
+}
+$version = $versionMatch.Groups[1].Value.Trim()
+$zipName = "GrimKeepComboCalculator-v$version.zip"
+$zipPath = Join-Path $projectRoot "dist\$zipName"
+if (Test-Path -LiteralPath $zipPath) {
+    Remove-Item -LiteralPath $zipPath -Force
+}
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[System.IO.Compression.ZipFile]::CreateFromDirectory($packageDir, $zipPath, [System.IO.Compression.CompressionLevel]::Optimal, $false)
+$hash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+Set-Content -LiteralPath ($zipPath + ".sha256") -Value "$hash  $zipName" -Encoding ASCII
+Write-Host "Release package: $zipPath"
 
 if ($Deploy) {
     $pluginsDir = Join-Path $GameDir "BepInEx\plugins"
