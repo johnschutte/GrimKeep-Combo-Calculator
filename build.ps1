@@ -30,6 +30,10 @@ foreach ($name in @("Install.cmd", "Uninstall.cmd", "Update.cmd", "install.sh", 
 }
 Copy-Item (Join-Path $projectRoot "installer\*.ps1") $packageInstallerDir -Force
 Copy-Item (Join-Path $projectRoot "installer\*.sh") $packageInstallerDir -Force
+$screenshotsDir = Join-Path $projectRoot "docs\screenshots"
+if (Test-Path -LiteralPath $screenshotsDir -PathType Container) {
+    Copy-Item -LiteralPath $screenshotsDir -Destination (Join-Path $packageDir "docs") -Recurse -Force
+}
 Write-Host "Installer files copied to: $packageDir"
 
 $versionMatch = [regex]::Match((Get-Content -LiteralPath $project -Raw), '<Version>([^<]+)</Version>')

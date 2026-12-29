@@ -146,4 +146,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Deploy
 
 If `dotnet` is not on your PATH, pass its full path with `-Dotnet "<path>\dotnet.exe"` to `build.ps1`. Pass `-GameDir "<path>"` if GrimKeep is installed somewhere else.
 
-`build.ps1` copies the plugin to `dist\GrimKeepComboCalculator\BepInEx\plugins\`, adds the installer files (Windows and Linux), and writes `dist\GrimKeepComboCalculator-v<version>.zip` plus its `.sha256` checksum file. Zip entries use `/` so `unzip` on Linux extracts the same folders as Windows. Keep `<Version>` in `GrimKeepComboCalculator.csproj` the same as `PluginVersion` in `src\ComboCalculatorPlugin.cs`.
+`build.ps1` copies the plugin to `dist\GrimKeepComboCalculator\BepInEx\plugins\`, adds the installer files (Windows and Linux) and the README screenshots (`docs/screenshots`), and writes `dist\GrimKeepComboCalculator-v<version>.zip` plus its `.sha256` checksum file. Zip entries use `/` so `unzip` on Linux extracts the same folders as Windows. Keep `<Version>` in `GrimKeepComboCalculator.csproj` the same as `PluginVersion` in `src\ComboCalculatorPlugin.cs`.
