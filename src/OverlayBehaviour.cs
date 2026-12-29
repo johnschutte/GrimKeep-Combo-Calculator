@@ -67,6 +67,7 @@ public sealed class OverlayBehaviour : MonoBehaviour
     private string _lastLoggedSnapshot = "";
     private string _lastStateLog = "";
     private string _lastUpdateLog = "";
+    private bool _updateButtonLogged;
 
     public OverlayBehaviour(IntPtr pointer) : base(pointer)
     {
@@ -287,6 +288,8 @@ public sealed class OverlayBehaviour : MonoBehaviour
 
     private void OnGUI()
     {
+        DrawUpdateButton();
+
         if (!_visible)
         {
             return;
@@ -336,6 +339,110 @@ public sealed class OverlayBehaviour : MonoBehaviour
             {
                 _lastGuiErrorTime = now;
                 ComboCalculatorPlugin.ModLog.LogDebug($"Overlay draw skipped: {ex.GetType().Name}: {ex.Message}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Draws a small update button in the top-right corner outside your combat
+    /// turn (the main menu and other non-combat screens). A click starts the
+    /// in-game update: download, checksum check, and DLL swap.
+    /// </summary>
+    private void DrawUpdateButton()
+    {
+        try
+        {
+            if (_visible || !UpdateChecker.IsUpdateAvailable(out string updateVersion))
+            {
+                return;
+            }
+
+            string zipUrl;
+            string checksumUrl;
+            if (!UpdateChecker.TryGetUpdateAssets(out zipUrl, out checksumUrl))
+            {
+                return;
+            }
+
+            string targetPath = ComboCalculatorPlugin.PluginPath;
+            if (string.IsNullOrEmpty(targetPath))
+            {
+                return;
+            }
+
+            if (!_updateButtonLogged)
+            {
+                _updateButtonLogged = true;
+                ComboCalculatorPlugin.ModLog.LogInfo($"In-game update: update button shown for v{updateVersion}.");
+            }
+
+            float scale = Mathf.Clamp(Screen.height / 1080f, 0.8f, 2.2f);
+            ModSelfUpdater.UpdateState state = ModSelfUpdater.State;
+            string label;
+            if (state == ModSelfUpdater.UpdateState.Busy)
+            {
+                label = "Downloading update...";
+            }
+            else if (state == ModSelfUpdater.UpdateState.Done)
+            {
+                label = "Restart GrimKeep to finish";
+            }
+            else if (state == ModSelfUpdater.UpdateState.Failed)
+            {
+                label = "Update failed. Click to retry";
+            }
+            else
+            {
+                label = $"Update to v{updateVersion}";
+            }
+
+            EnsurePanelStyle();
+            GUIStyle textStyle = GUI.skin.label;
+            ApplyStyle(textStyle, 13f * scale, FontStyle.Bold, TextAnchor.MiddleCenter, TitleText, false);
+            float textWidth = textStyle.CalcSize(new GUIContent(label)).x;
+            float width = Mathf.Max(190f * scale, textWidth + 28f * scale);
+            float height = 36f * scale;
+            Rect rect = new Rect(Screen.width - width - 16f * scale, 16f * scale, width, height);
+
+            Color oldBackground = GUI.backgroundColor;
+            GUI.backgroundColor = state == ModSelfUpdater.UpdateState.Failed
+                ? new Color(0.42f, 0.14f, 0.12f, 0.96f)
+                : PanelTint;
+            GUI.Box(rect, GUIContent.none, _panelStyle);
+            GUI.backgroundColor = oldBackground;
+
+            DrawLabel(rect, label, 13f * scale, FontStyle.Bold, state == ModSelfUpdater.UpdateState.Failed ? WarningColor : Gold, TextAnchor.MiddleCenter);
+
+            if (state == ModSelfUpdater.UpdateState.Failed && !string.IsNullOrEmpty(ModSelfUpdater.Message))
+            {
+                GUIStyle messageStyle = GUI.skin.label;
+                ApplyStyle(messageStyle, 10f * scale, FontStyle.Normal, TextAnchor.UpperRight, BodyText, true);
+                float messageHeight = messageStyle.CalcHeight(new GUIContent(ModSelfUpdater.Message), width);
+                GUI.Label(new Rect(rect.x, rect.yMax + 4f * scale, width, messageHeight), ModSelfUpdater.Message, messageStyle);
+            }
+
+            if (state == ModSelfUpdater.UpdateState.Busy || state == ModSelfUpdater.UpdateState.Done)
+            {
+                return;
+            }
+
+            Event current = Event.current;
+            if (current != null && current.type == EventType.MouseDown && current.button == 0 && rect.Contains(current.mousePosition))
+            {
+                current.Use();
+                if (ModSelfUpdater.Start(updateVersion, targetPath, zipUrl, checksumUrl))
+                {
+                    ComboCalculatorPlugin.ModLog.LogInfo($"In-game update: downloading v{updateVersion}...");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            float now = Time.unscaledTime;
+            if (now - _lastGuiErrorTime > 5f)
+            {
+                _lastGuiErrorTime = now;
+                ComboCalculatorPlugin.ModLog.LogDebug($"Update button draw skipped: {ex.GetType().Name}: {ex.Message}");
             }
         }
     }

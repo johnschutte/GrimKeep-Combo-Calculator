@@ -10,7 +10,7 @@ public sealed class ComboCalculatorPlugin : BasePlugin
 {
     public const string PluginGuid = "grimkeep.combocalculator";
     public const string PluginName = "GrimKeep Combo Calculator";
-    public const string PluginVersion = "1.9.1";
+    public const string PluginVersion = "1.10.0";
 
     internal static ManualLogSource ModLog { get; private set; }
     internal static ConfigFile ModConfig { get; private set; }
@@ -19,6 +19,7 @@ public sealed class ComboCalculatorPlugin : BasePlugin
     internal static ConfigEntry<float> SavedY { get; private set; }
     internal static ConfigEntry<float> SavedWidth { get; private set; }
     internal static ConfigEntry<float> SavedHeight { get; private set; }
+    internal static string PluginPath { get; private set; }
 
     public override void Load()
     {
@@ -55,9 +56,30 @@ public sealed class ComboCalculatorPlugin : BasePlugin
             -1f,
             "Saved overlay minimum height before screen scaling. -1 grows to fit the content. Drag the bottom-right corner to resize.");
 
+        PluginPath = ResolvePluginPath();
+        ModSelfUpdater.Cleanup(PluginPath);
+        Log.LogInfo($"Plugin file: {PluginPath ?? "(unknown)"}");
+
         AddComponent<OverlayBehaviour>();
         UpdateChecker.Start();
         Log.LogInfo($"{PluginName} v{PluginVersion} loaded. Overlay reads live combat values and triggered item bonuses.");
+    }
+
+    private static string ResolvePluginPath()
+    {
+        try
+        {
+            string location = typeof(ComboCalculatorPlugin).Assembly.Location;
+            if (!string.IsNullOrEmpty(location))
+            {
+                return location;
+            }
+        }
+        catch
+        {
+        }
+
+        return null;
     }
 
     internal static void SavePanelLayout(float x, float y, float width, float height)

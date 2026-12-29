@@ -20,6 +20,8 @@ internal static class UpdateChecker
     private static readonly object Gate = new object();
     private static DateTime _nextCheckUtc = DateTime.MaxValue;
     private static volatile string _latestVersion;
+    private static volatile string _zipUrl;
+    private static volatile string _checksumUrl;
     private static volatile string _status;
     private static int _checkRunning;
 
@@ -86,6 +88,14 @@ internal static class UpdateChecker
         return _status;
     }
 
+    /// <summary>Download URLs of the latest release zip and its checksum file.</summary>
+    internal static bool TryGetUpdateAssets(out string zipUrl, out string checksumUrl)
+    {
+        zipUrl = _zipUrl;
+        checksumUrl = _checksumUrl;
+        return !string.IsNullOrEmpty(zipUrl) && !string.IsNullOrEmpty(checksumUrl);
+    }
+
     /// <summary>True when the latest known GitHub release is newer than this build.</summary>
     internal static bool IsUpdateAvailable(out string latestVersion)
     {
@@ -121,6 +131,11 @@ internal static class UpdateChecker
                 return false;
             }
 
+            string zipUrl;
+            string checksumUrl;
+            ExtractAssetUrls(json, out zipUrl, out checksumUrl);
+            _zipUrl = zipUrl;
+            _checksumUrl = checksumUrl;
             _latestVersion = latest.ToString();
             _status = "ok:" + latest.ToString();
             return true;
@@ -159,6 +174,58 @@ internal static class UpdateChecker
         }
 
         return json.Substring(open + 1, close - open - 1);
+    }
+
+    private static void ExtractAssetUrls(string json, out string zipUrl, out string checksumUrl)
+    {
+        zipUrl = null;
+        checksumUrl = null;
+        if (string.IsNullOrEmpty(json))
+        {
+            return;
+        }
+
+        const string key = "\"browser_download_url\"";
+        int index = 0;
+        while (true)
+        {
+            int found = json.IndexOf(key, index, StringComparison.Ordinal);
+            if (found < 0)
+            {
+                break;
+            }
+
+            index = found + key.Length;
+            int colon = json.IndexOf(':', index);
+            if (colon < 0)
+            {
+                break;
+            }
+
+            int open = json.IndexOf('"', colon + 1);
+            if (open < 0)
+            {
+                break;
+            }
+
+            int close = json.IndexOf('"', open + 1);
+            if (close < 0)
+            {
+                break;
+            }
+
+            string url = json.Substring(open + 1, close - open - 1);
+            index = close + 1;
+            if (checksumUrl == null && url.EndsWith(".zip.sha256", StringComparison.OrdinalIgnoreCase))
+            {
+                checksumUrl = url;
+            }
+            else if (zipUrl == null && url.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
+                url.IndexOf("GrimKeepComboCalculator-", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                zipUrl = url;
+            }
+        }
     }
 
     private static bool TryParseVersion(string text, out Version version)

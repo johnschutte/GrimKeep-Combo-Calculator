@@ -20,7 +20,7 @@ GrimKeep has no Linux version. On Linux and Steam Deck, Steam runs the Windows v
 ### Use the installer (recommended)
 
 1. Close GrimKeep.
-2. Extract `GrimKeepComboCalculator-v1.9.1.zip` to any folder.
+2. Extract `GrimKeepComboCalculator-v1.10.0.zip` to any folder.
 3. Open the `GrimKeepComboCalculator` folder and double-click `Install.cmd`.
 4. The installer finds your GrimKeep folder from Steam. If it cannot find the game, it asks for the folder that contains `GrimKeep.exe` (`Steam → GrimKeep → Manage → Browse local files`).
 5. If BepInEx 6 IL2CPP is missing, the installer asks to download and install the latest official build from <https://builds.bepinex.dev/projects/bepinex_be>. Press Enter or type `Y` to continue. This step needs an internet connection.
@@ -99,6 +99,21 @@ Existing installs can update from GitHub. The updater downloads the latest relea
 
 When a newer GitHub release exists, the overlay panel also shows `Update available: v<version>` with a link to the releases page. The mod checks GitHub once at start and then every 6 hours. The notice needs an internet connection and goes away when you install the new version.
 
+### Update from the main menu (in the game)
+
+When a newer GitHub release exists, the mod shows a small `Update to v<version>` button in the top-right corner of the game's main menu (and other screens outside your combat turn). To update:
+
+1. Start GrimKeep. Wait for the main menu. The button shows when the update check has found a newer release.
+2. Click the button. The button shows `Downloading update...` while the mod downloads the release zip and its `.sha256` file from GitHub and checks the SHA-256 checksum.
+3. When the check passes, the mod writes the new `GrimKeepComboCalculator.dll`, renames the old DLL to `GrimKeepComboCalculator.dll.old`, and puts the new DLL in its place. The button then shows `Restart GrimKeep to finish`.
+4. Close GrimKeep and start it again. The new version loads, and the mod deletes the `.old` file.
+
+Notes:
+- A running game cannot unload a DLL, so the update always needs a game restart.
+- It replaces only the mod DLL. BepInEx, your config, and your saves are not changed.
+- If the game folder cannot be written to, or the download or checksum check fails, the button shows `Update failed. Click to retry` and the reason below it. Nothing is changed. The BepInEx log also has the reason. In that case, use `Update.cmd` (Windows) or `update.sh` (Linux) from the release zip with GrimKeep closed.
+- The button needs an internet connection. The update check runs once at start and again every 6 hours.
+
 ### Use the updater (recommended)
 
 1. Close GrimKeep.
@@ -120,7 +135,7 @@ Other options:
 - `Update.cmd -Check` shows whether a newer version exists and changes nothing.
 - `Update.cmd -Force` installs the latest version again, even if it is already installed.
 
-If your existing install came from a v1.7.0 or older zip, that folder has no `Update.cmd`, and its DLL has no in-game update notice. Download the latest release zip once, then run its `Update.cmd`. You can also run `Install.cmd` from the new zip: it replaces the DLL and keeps your config and saves. The new zip includes `Update.cmd` for later updates, and the new DLL shows the in-game notice.
+If your existing install came from a v1.7.0 or older zip, that folder has no `Update.cmd`, and its DLL has no in-game update notice or update button. Download the latest release zip once, then run its `Update.cmd`. You can also run `Install.cmd` from the new zip: it replaces the DLL and keeps your config and saves. The new zip includes `Update.cmd` for later updates, and the new DLL shows the in-game notice and the main-menu update button.
 
 ### Update on Linux and Steam Deck
 
