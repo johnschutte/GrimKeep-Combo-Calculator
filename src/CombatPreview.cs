@@ -14,6 +14,7 @@ public sealed class CombatPreview
 {
     private const int MaxAttackLines = 8;
     private const int MaxDefenseLines = 6;
+    private const int MaxHealingLines = 8;
     private const string ExcludedPrefix = "Not in total: ";
 
     private static readonly CommonEnums.CombatState[] ActionPhases =
@@ -40,11 +41,13 @@ public sealed class CombatPreview
     public int GoldAfter { get; private set; }
     public int PoisonOnEnemy { get; private set; }
     public int PoisonOnPlayer { get; private set; }
+    public int Healing { get; private set; }
     public int[] AttackPipCounts { get; private set; }
     public string PoisonOnEnemyLine { get; private set; } = "Poison on Enemy: none";
     public string PoisonOnPlayerLine { get; private set; } = "Poison on Player: none";
     public List<string> AttackLines { get; } = new List<string>();
     public List<string> DefenseLines { get; } = new List<string>();
+    public List<string> HealingLines { get; } = new List<string>();
     public List<StatusDisplayLine> StatusLines { get; } = new List<StatusDisplayLine>();
 
     public static CombatPreview CreateFallback(int damage, int dicePoints, int comboPoints, int mult, int defense)
@@ -72,6 +75,7 @@ public sealed class CombatPreview
         int baseCombo = dc.CurrentComboPoints;
         int baseDefense = player.CurrentDefenseValue;
         int baseHealth = player.currentHealth;
+        int baseMaxHealth = player.RuntimeMaxHealth;
         int baseGold = player.currentGold;
         int baseDamage = dc.CurrentTotalDamage;
 
@@ -134,6 +138,8 @@ public sealed class CombatPreview
         state.Set(GameStat.PlayerHealth, baseHealth);
         state.Set(GameStat.PlayerGold, baseGold);
         state.Set(GameStat.Defense, baseDefense);
+        state.MaxHealth = baseMaxHealth;
+        state.HealingLines = preview.HealingLines;
         ProjectedState defenseState = null;
 
         StatusTotals statuses = new StatusTotals();
@@ -211,6 +217,8 @@ public sealed class CombatPreview
         int finalHealth = Math.Max(0, state.Get(GameStat.PlayerHealth, baseHealth));
         int finalGold = Math.Max(0, state.Get(GameStat.PlayerGold, baseGold));
 
+        preview.Healing = state.Healing;
+
         // Game rules: Deadly adds Mult before the attack multiplication; Strong
         // adds a percentage of the attack damage; Armored adds a percentage of
         // the final Defense. Enemy Armored is subtracted from attack damage.
@@ -274,6 +282,7 @@ public sealed class CombatPreview
         // Keep all "Not in total:" lines at the bottom of each list.
         MoveExcludedToBottom(preview.AttackLines);
         MoveExcludedToBottom(preview.DefenseLines);
+        MoveExcludedToBottom(preview.HealingLines);
 
         try
         {
@@ -1043,7 +1052,16 @@ public sealed class CombatPreview
                 ItemEffect effect = ability.effects[e];
                 if (effect != null)
                 {
-                    AddExcludedEffectLine(effect, sourceName, preview.AttackLines, MaxAttackLines);
+                    // List healing that needs a manual trigger (for example, a
+                    // healing consumable used during the turn) in the Healing section.
+                    if (IsPlayerHealingEffect(effect))
+                    {
+                        AddExcludedEffectLine(effect, sourceName, preview.HealingLines, MaxHealingLines);
+                    }
+                    else
+                    {
+                        AddExcludedEffectLine(effect, sourceName, preview.AttackLines, MaxAttackLines);
+                    }
                 }
             }
         }
@@ -1155,7 +1173,27 @@ public sealed class CombatPreview
             }
             else
             {
-                AddStatModification(GameStat.PlayerHealth, hc.modification, 1, null, itemName, state, preview, repeat);
+                AddHealthChange(hc.modification, 1, null, itemName, state, preview, repeat);
+            }
+            return;
+        }
+
+        OverhealEffect overheal = effect.TryCast<OverhealEffect>();
+        if (overheal != null)
+        {
+            bool enemyTarget = overheal.target == CharacterTarget.Enemy || overheal.target == CharacterTarget.Opponent;
+            if (enemyTarget)
+            {
+                AddTextLine(preview.AttackLines, $"Enemy Health {ModAmount(overheal.modification, repeat)} · {itemName}", MaxAttackLines);
+            }
+            else if (overheal.target == CharacterTarget.Player || overheal.target == CharacterTarget.Owner)
+            {
+                // Overheal heals like HealthChangeEffect, but may go above max Health.
+                AddHealthChange(overheal.modification, 1, null, itemName, state, preview, repeat, true);
+            }
+            else
+            {
+                AddExcludedEffectLine(effect, itemName, preview.AttackLines, MaxAttackLines);
             }
             return;
         }
@@ -1164,8 +1202,33 @@ public sealed class CombatPreview
         if (mmh != null)
         {
             bool enemyTarget = mmh.target == CharacterTarget.Enemy || mmh.target == CharacterTarget.Opponent;
-            string label = enemyTarget ? "Enemy Max Health" : "Max Health";
-            AddTextLine(preview.AttackLines, $"{label} {ModAmount(mmh.modification, repeat)} · {itemName}", MaxAttackLines);
+            if (enemyTarget)
+            {
+                AddTextLine(preview.AttackLines, $"Enemy Max Health {ModAmount(mmh.modification, repeat)} · {itemName}", MaxAttackLines);
+            }
+            else
+            {
+                int oldMax = state.MaxHealth;
+                int newMax = Math.Max(0, ApplyScaled(oldMax, mmh.modification, Math.Max(1, repeat)));
+                state.MaxHealth = newMax;
+                AddTextLine(preview.AttackLines, $"Max Health {ModAmount(mmh.modification, repeat)} · {itemName}", MaxAttackLines);
+                if (mmh.healingBehavior == ModifyMaxHealthEffect.HealingBehavior.MaintainPercentage && oldMax > 0 && newMax != oldMax)
+                {
+                    int healthBefore = state.Get(GameStat.PlayerHealth, 0);
+                    int healthAfter = Math.Max(0, (int)Math.Round(healthBefore * (double)newMax / oldMax, MidpointRounding.AwayFromZero));
+                    int heal = healthAfter - healthBefore;
+                    state.Set(GameStat.PlayerHealth, healthAfter);
+                    if (heal > 0)
+                    {
+                        state.Healing += heal;
+                        AddLimited(preview.HealingLines, $"Health +{heal} · {itemName} (max Health {oldMax} → {newMax})", MaxHealingLines);
+                    }
+                    else if (heal < 0)
+                    {
+                        AddTextLine(preview.AttackLines, $"Health {heal} · {itemName} (max Health {oldMax} → {newMax})", MaxAttackLines);
+                    }
+                }
+            }
             return;
         }
 
@@ -1489,6 +1552,12 @@ public sealed class CombatPreview
             return;
         }
 
+        if (target == GameStat.PlayerHealth)
+        {
+            AddHealthChange(modification, count, counter, itemName, state, preview, repeat);
+            return;
+        }
+
         int times = Math.Max(1, repeat);
         ApplyModification(state, target, modification, count * times);
         string line;
@@ -1518,6 +1587,126 @@ public sealed class CombatPreview
         {
             AddLimited(preview.AttackLines, line, MaxAttackLines);
         }
+    }
+
+    private static void AddHealthChange(
+        Modification modification,
+        int count,
+        GameStat? counter,
+        string itemName,
+        ProjectedState state,
+        CombatPreview preview,
+        int repeat,
+        bool allowOverheal = false)
+    {
+        if (count <= 0)
+        {
+            return;
+        }
+
+        int times = Math.Max(1, repeat);
+        int multiplier = count * times;
+        int before = state.Get(GameStat.PlayerHealth, 0);
+        long delta = 0;
+        ModificationType type = modification.modificationType;
+        bool percent = modification.isPercentage || type == ModificationType.Percentage;
+        if (type == ModificationType.Add || type == ModificationType.Subtract || type == ModificationType.Percentage)
+        {
+            // Game rule: Health percentages use max Health, not current Health.
+            // For example, "Health +3%" heals 3% of max Health.
+            long step = percent ? RoundPercent(state.MaxHealth, modification.modifierValue) : modification.modifierValue;
+            long total = step * multiplier;
+            delta = type == ModificationType.Subtract ? -total : total;
+        }
+        else if (type == ModificationType.SetValue)
+        {
+            // For example, "Health = 100%" sets Health to max Health.
+            long target = percent ? RoundPercent(state.MaxHealth, modification.modifierValue) : modification.modifierValue;
+            delta = target - before;
+        }
+        else
+        {
+            delta = (long)ApplyScaled(before, modification, multiplier) - before;
+        }
+
+        int after = ClampToInt(Math.Max(0L, before + delta));
+        if (delta > 0 && !allowOverheal)
+        {
+            // Game rule: normal healing stops at max Health. Only Overheal can
+            // go above it. Health already above max (from an earlier Overheal)
+            // is not raised further by a normal heal.
+            int cap = Math.Max(before, state.MaxHealth);
+            if (after > cap)
+            {
+                after = cap;
+            }
+        }
+
+        int change = after - before;
+        state.Set(GameStat.PlayerHealth, after);
+        string line = BuildModLine("Health", modification, multiplier, counter, itemName);
+        if (times > 1)
+        {
+            line = $"Health {ModAmount(modification, multiplier)} · {itemName}";
+            if (counter.HasValue)
+            {
+                line += $" ({ModUnit(modification)} × {count} {CounterLabel(counter.Value, count)} × {times} activations)";
+            }
+        }
+
+        bool healingEffect = delta > 0 || (delta == 0 && type == ModificationType.SetValue);
+        if (healingEffect)
+        {
+            if (change > 0)
+            {
+                state.Healing += change;
+            }
+
+            AddLimited(preview.HealingLines, line, MaxHealingLines);
+        }
+        else if (change < 0)
+        {
+            AddLimited(preview.AttackLines, line, MaxAttackLines);
+        }
+    }
+
+    private static bool IsPlayerHealingEffect(ItemEffect effect)
+    {
+        try
+        {
+            HealthChangeEffect hc = effect.TryCast<HealthChangeEffect>();
+            if (hc != null)
+            {
+                if (hc.target == CharacterTarget.Enemy || hc.target == CharacterTarget.Opponent)
+                {
+                    return false;
+                }
+
+                Modification modification = hc.modification;
+                switch (modification.modificationType)
+                {
+                    case ModificationType.Add:
+                    case ModificationType.Percentage:
+                    case ModificationType.SetValue:
+                        return true;
+                    case ModificationType.Multiply:
+                        return modification.modifierValue > 1;
+                    default:
+                        return false;
+                }
+            }
+
+            OverhealEffect overheal = effect.TryCast<OverhealEffect>();
+            if (overheal != null)
+            {
+                return overheal.target == CharacterTarget.Player || overheal.target == CharacterTarget.Owner;
+            }
+        }
+        catch
+        {
+        }
+
+        return false;
     }
 
     private static bool IsIncludedInTotals(GameStat target)
@@ -1863,6 +2052,9 @@ public sealed class CombatPreview
     {
         private readonly Dictionary<GameStat, int> _values = new Dictionary<GameStat, int>();
         public StatusTotals Statuses;
+        public int MaxHealth;
+        public int Healing;
+        public List<string> HealingLines;
 
         public void Set(GameStat stat, int value)
         {
@@ -1930,6 +2122,9 @@ public sealed class CombatPreview
         {
             ProjectedState copy = new ProjectedState();
             copy.Statuses = Statuses;
+            copy.MaxHealth = MaxHealth;
+            copy.Healing = Healing;
+            copy.HealingLines = HealingLines;
             foreach (KeyValuePair<GameStat, int> pair in _values)
             {
                 copy._values[pair.Key] = pair.Value;

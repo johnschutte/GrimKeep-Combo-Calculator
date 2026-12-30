@@ -156,7 +156,7 @@ public sealed class OverlayBehaviour : MonoBehaviour
                     }
 
                     _preview = CombatPreview.Build(_combatState, combatManager, diceController, itemManager);
-                    ComboCalculatorPlugin.ModLog.LogInfo($"PROJ attack={_preview.Damage} defense={_preview.Defense} dice={_preview.DicePoints} combo={_preview.ComboPoints} mult={_preview.Mult} health={_preview.HealthBefore}->{_preview.HealthAfter} gold={_preview.GoldBefore}->{_preview.GoldAfter} poisonEnemy={_preview.PoisonOnEnemy} poisonPlayer={_preview.PoisonOnPlayer} status=[{string.Join(" ; ", _preview.StatusLines)}] | atkLines=[{string.Join(" ; ", _preview.AttackLines)}] defLines=[{string.Join(" ; ", _preview.DefenseLines)}]");
+                    ComboCalculatorPlugin.ModLog.LogInfo($"PROJ attack={_preview.Damage} defense={_preview.Defense} dice={_preview.DicePoints} combo={_preview.ComboPoints} mult={_preview.Mult} health={_preview.HealthBefore}->{_preview.HealthAfter} healing={_preview.Healing} gold={_preview.GoldBefore}->{_preview.GoldAfter} poisonEnemy={_preview.PoisonOnEnemy} poisonPlayer={_preview.PoisonOnPlayer} status=[{string.Join(" ; ", _preview.StatusLines)}] | atkLines=[{string.Join(" ; ", _preview.AttackLines)}] defLines=[{string.Join(" ; ", _preview.DefenseLines)}] healLines=[{string.Join(" ; ", _preview.HealingLines)}]");
                 }
                 catch (Exception ex)
                 {
@@ -491,11 +491,14 @@ public sealed class OverlayBehaviour : MonoBehaviour
         int shownCombo = _preview != null ? _preview.ComboPoints : _comboPoints;
         int shownMult = _preview != null ? _preview.Mult : _multiplier;
         int shownDefense = _preview != null ? _preview.Defense : _defense;
+        int shownHealing = _preview != null ? _preview.Healing : 0;
+        int shownPoison = _preview != null ? _preview.PoisonOnEnemy : 0;
 
         // Attack
         y = DrawWrapped(left, y, contentWidth, "ATTACK", 11f * scale, FontStyle.Bold, Gold, draw);
         y += 1f * scale;
-        y = DrawWrapped(left, y, contentWidth, FormatNumber(shownDamage), 35f * scale, FontStyle.Bold, AttackColor, draw);
+        string attackSuffix = shownPoison > 0 ? "(+" + FormatNumber(shownPoison) + ")" : "";
+        y = DrawTotal(left, y, contentWidth, FormatNumber(shownDamage), AttackColor, attackSuffix, PoisonColor, 35f * scale, draw);
         y += 2f * scale;
         y = DrawWrapped(
             left, y, contentWidth,
@@ -551,6 +554,30 @@ public sealed class OverlayBehaviour : MonoBehaviour
 
         y += 11f * scale;
 
+        // Healing
+        y = DrawWrapped(left, y, contentWidth, "HEALING", 11f * scale, FontStyle.Bold, Gold, draw);
+        y += 1f * scale;
+        y = DrawWrapped(left, y, contentWidth, FormatNumber(shownHealing), 35f * scale, FontStyle.Bold, StrongColor, draw);
+        y += 2f * scale;
+        y = DrawWrapped(left, y, contentWidth, "Health returned this turn, with item, dice, and effect bonuses", 13f * scale, FontStyle.Normal, TitleText, draw);
+        y += 5f * scale;
+        if (_preview != null && _preview.HealingLines.Count > 0)
+        {
+            for (int i = 0; i < _preview.HealingLines.Count; i++)
+            {
+                string line = _preview.HealingLines[i];
+                Color lineColor = line.StartsWith("Not in total: ") ? WarningColor : BodyText;
+                y = DrawWrapped(left, y, contentWidth, line, 11f * scale, FontStyle.Normal, lineColor, draw);
+                y += 1f * scale;
+            }
+        }
+        else
+        {
+            y = DrawWrapped(left, y, contentWidth, "No healing bonuses for this selection", 11f * scale, FontStyle.Italic, MutedText, draw);
+        }
+
+        y += 11f * scale;
+
         // Status effects
         y = DrawWrapped(left, y, contentWidth, "STATUS EFFECTS", 11f * scale, FontStyle.Bold, Gold, draw);
         y += 1f * scale;
@@ -587,6 +614,28 @@ public sealed class OverlayBehaviour : MonoBehaviour
         y += 14f * scale;
 
         return y - panelY;
+    }
+
+    /// <summary>
+    /// Draws a large total with an optional suffix in parentheses, for example
+    /// "78 (+14)". The suffix uses the same font and size as the total.
+    /// </summary>
+    private static float DrawTotal(float x, float y, float width, string value, Color valueColor, string suffix, Color suffixColor, float fontSize, bool draw)
+    {
+        GUIStyle style = GUI.skin.label;
+        ApplyStyle(style, fontSize, FontStyle.Bold, TextAnchor.MiddleLeft, valueColor, false);
+        float valueWidth = style.CalcSize(new GUIContent(value)).x;
+        float height = style.CalcHeight(new GUIContent(value), Mathf.Max(width, valueWidth));
+        if (draw)
+        {
+            GUI.Label(new Rect(x, y, Mathf.Max(width, valueWidth), height), value, style);
+            if (!string.IsNullOrEmpty(suffix))
+            {
+                DrawLabel(new Rect(x + valueWidth + 8f, y, width, height), suffix, fontSize, FontStyle.Bold, suffixColor, TextAnchor.MiddleLeft);
+            }
+        }
+
+        return y + height;
     }
 
     private static float DrawWrapped(float x, float y, float width, string text, float fontSize, FontStyle fontStyle, Color color, bool draw)
