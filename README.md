@@ -26,7 +26,7 @@ GrimKeep uses Unity IL2CPP, so this mod needs **BepInEx 6 (IL2CPP, Windows x64, 
 ### Windows
 
 1. Close GrimKeep.
-2. Extract `GrimKeepComboCalculator-v1.10.1.zip` to any folder.
+2. Extract `GrimKeepComboCalculator-v1.10.2.zip` to any folder.
 3. Open the `GrimKeepComboCalculator` folder and double-click `Install.cmd`.
 4. The installer finds your GrimKeep folder from Steam. If it cannot, it asks for the folder that contains `GrimKeep.exe`.
 5. If BepInEx is missing, the installer asks to download and install the latest build from <https://builds.bepinex.dev/projects/bepinex_be>. Press Enter or type `Y`. This needs an internet connection.
@@ -128,7 +128,7 @@ Your saves are not touched. On Windows they are in `%USERPROFILE%\AppData\LocalL
 
 ## Verified and not verified
 
-- **Verified in live fights:** Attack damage (combo dice Dice Points, Mult bonuses, Burning Torch Health cost), Defense (slot order, Wolf Tooth Necklace penalty), Gold from a Gold die, Poison on the enemy and the player, the Deadly, Strong, and Armored statuses, status-granting items and dice (Bag of Strength, Bag of Poison, Poison Dice, Deadly Dice, Gambler's Grogg, Gemstudded Gorget), and Strong Dice's Combo Points.
+- **Verified in live fights:** Attack damage (combo dice Dice Points, Mult bonuses, Burning Torch Health cost), Defense (slot order, Wolf Tooth Necklace penalty), Gold from a Gold die, Poison on the enemy and the player, the Deadly, Strong, and Armored statuses, status-granting items and dice (Bag of Strength, Bag of Poison, Poison Dice, Deadly Dice, Gambler's Grogg, Gemstudded Gorget), Strong Dice's Combo Points, and the Cutlass and Whetstone Dice Points bonuses.
 - **Verified for the updater:** the GitHub check, the SHA-256 checksum, the release version check, the DLL swap with the old DLL loaded, and the failure cases, all on Windows. The in-game update button was tested in the real game menu: v1.10.0 installed, v1.10.1 on GitHub, the button swapped the DLL, and the next game start loaded v1.10.1 and removed the `.old` file. The Linux scripts were tested in Git Bash on Windows, not on Linux, Steam Deck, or Proton.
 - **Built for:** the current Steam PC build (game version 1.5.5295, Unity 6000.3.18f1). A game update can rename a game class. If that happens, rebuild so BepInEx regenerates the interop files, then fix the names in `src/`.
 
