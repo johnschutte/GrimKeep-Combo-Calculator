@@ -27,7 +27,7 @@ GrimKeep uses Unity IL2CPP, so this mod needs **BepInEx 6 (IL2CPP, Windows x64, 
 ### Windows
 
 1. Close GrimKeep.
-2. Extract `GrimKeepComboCalculator-v1.10.2.zip` to any folder.
+2. Extract `GrimKeepComboCalculator-v1.10.3.zip` to any folder.
 3. Open the `GrimKeepComboCalculator` folder and double-click `Install.cmd`.
 4. The installer finds your GrimKeep folder from Steam. If it cannot, it asks for the folder that contains `GrimKeep.exe`.
 5. If BepInEx is missing, the installer asks to download and install the latest build from <https://builds.bepinex.dev/projects/bepinex_be>. Press Enter or type `Y`. This needs an internet connection.
