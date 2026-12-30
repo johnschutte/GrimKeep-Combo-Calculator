@@ -40,6 +40,7 @@ public sealed class CombatPreview
     public int GoldAfter { get; private set; }
     public int PoisonOnEnemy { get; private set; }
     public int PoisonOnPlayer { get; private set; }
+    public int[] AttackPipCounts { get; private set; }
     public string PoisonOnEnemyLine { get; private set; } = "Poison on Enemy: none";
     public string PoisonOnPlayerLine { get; private set; } = "Poison on Player: none";
     public List<string> AttackLines { get; } = new List<string>();
@@ -78,6 +79,7 @@ public sealed class CombatPreview
         // PipCount step of a committed attack. Add them here from the dice the
         // game marks as used by the active attack combos.
         int baseDice = liveDice;
+        int[] attackPipCounts = null;
         Il2CppSystem.Collections.Generic.List<SelectedDice> diceList = null;
         try
         {
@@ -93,12 +95,17 @@ public sealed class CombatPreview
             diceList = dc.GetSelectedDice();
             if (diceList != null)
             {
+                attackPipCounts = new int[7];
                 for (int i = 0; i < diceList.Count; i++)
                 {
                     SelectedDice die = diceList[i];
                     if (die != null && usedIndices.Contains(die.Index))
                     {
                         baseDice += die.PipValue;
+                        if (die.PipValue >= 0 && die.PipValue < attackPipCounts.Length)
+                        {
+                            attackPipCounts[die.PipValue]++;
+                        }
                     }
                 }
             }
@@ -106,8 +113,10 @@ public sealed class CombatPreview
         catch
         {
             diceList = null;
+            attackPipCounts = null;
         }
 
+        preview.AttackPipCounts = attackPipCounts;
         preview.Mult = baseMult;
         preview.DicePoints = baseDice;
         preview.ComboPoints = baseCombo;
@@ -1083,6 +1092,35 @@ public sealed class CombatPreview
             }
 
             AddStatModification(fe.targetStat, fe.modification, count, fe.counterStat, itemName, state, preview, repeat);
+            return;
+        }
+
+        // Cutlass and similar items: add Dice Points for each attack die with a
+        // given face value (for example, +36 for each 3 in the attack).
+        ModifyPipsInSelectionEffect pipsInSelection = effect.TryCast<ModifyPipsInSelectionEffect>();
+        if (pipsInSelection != null)
+        {
+            int faceIndex = (int)pipsInSelection.specificFaceType;
+            if (preview.AttackPipCounts != null && faceIndex >= 0 && faceIndex <= 5)
+            {
+                int pip = faceIndex + 1;
+                int count = pip < preview.AttackPipCounts.Length ? preview.AttackPipCounts[pip] : 0;
+                if (count > 0)
+                {
+                    AddStatModification(GameStat.DicePoints, pipsInSelection.modification, count, null, itemName, state, preview, repeat);
+                }
+                return;
+            }
+
+            AddExcludedEffectLine(effect, itemName, preview.AttackLines, MaxAttackLines);
+            return;
+        }
+
+        // Whetstone and similar items: multiply or change Dice Points directly.
+        ModifyPipInComboValueEffect pipInCombo = effect.TryCast<ModifyPipInComboValueEffect>();
+        if (pipInCombo != null)
+        {
+            AddStatModification(GameStat.DicePoints, pipInCombo.modification, 1, null, itemName, state, preview, repeat);
             return;
         }
 
