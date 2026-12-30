@@ -12,7 +12,7 @@ Project home and releases: <https://github.com/johnschutte/GrimKeep-Combo-Calcul
 
 ## What it does
 
-- **Attack:** the projected damage, with Dice Points, Combo Points, Mult, the active attack combos, and each bonus that changes the result. The Poison on Enemy damage shows in green in parentheses next to the Attack total.
+- **Attack:** the projected damage, with Dice Points, Combo Points, Mult, the active attack combos, and each bonus that changes the result. The Poison on Enemy damage shows in green in parentheses next to the Attack total. Character powers that activate during your turn are included like item bonuses, for example The Feral's `Mult +1` for each 6 in attacks. Powers that apply at the start of your turn, such as The Tailor's Giant's Bane, are already in the live Defense and status values.
 - **Defense:** the projected Defense, with its combos and bonuses.
 - **Healing:** the total Health returned this turn, with each healing bonus from items, dice, and effects such as Overheal. It is listed below Defense. Regeneration and Recovery only heal after a fight, so they are not part of the turn total.
 - **Costs and other effects:** Health costs and Gold changes, with their source and a before → after summary, for example `Health 200 → 192` or `Gold 50 → 60`.
@@ -27,7 +27,7 @@ GrimKeep uses Unity IL2CPP, so this mod needs **BepInEx 6 (IL2CPP, Windows x64, 
 ### Windows
 
 1. Close GrimKeep.
-2. Extract `GrimKeepComboCalculator-v1.10.3.zip` to any folder.
+2. Extract `GrimKeepComboCalculator-v1.10.4.zip` to any folder.
 3. Open the `GrimKeepComboCalculator` folder and double-click `Install.cmd`.
 4. The installer finds your GrimKeep folder from Steam. If it cannot, it asks for the folder that contains `GrimKeep.exe`.
 5. If BepInEx is missing, the installer asks to download and install the latest build from <https://builds.bepinex.dev/projects/bepinex_be>. Press Enter or type `Y`. This needs an internet connection.
@@ -129,7 +129,7 @@ Your saves are not touched. On Windows they are in `%USERPROFILE%\AppData\LocalL
 
 ## Verified and not verified
 
-- **Verified in live fights:** Attack damage (combo dice Dice Points, Mult bonuses, Burning Torch Health cost), Defense (slot order, Wolf Tooth Necklace penalty), Gold from a Gold die, Poison on the enemy and the player, the Deadly, Strong, and Armored statuses, status-granting items and dice (Bag of Strength, Bag of Poison, Poison Dice, Deadly Dice, Gambler's Grogg, Gemstudded Gorget), Strong Dice's Combo Points, the Cutlass and Whetstone Dice Points bonuses, the healing total (Healing Dice +3% of max Health, Shackles +5 per die in combos, and the stop at max Health), the Poison on Enemy total next to Attack, and Regeneration's after-fight heal (9% of max Health).
+- **Verified in live fights:** Attack damage (combo dice Dice Points, Mult bonuses, Burning Torch Health cost), Defense (slot order, Wolf Tooth Necklace penalty), Gold from a Gold die, Poison on the enemy and the player, the Deadly, Strong, and Armored statuses, status-granting items and dice (Bag of Strength, Bag of Poison, Poison Dice, Deadly Dice, Gambler's Grogg, Gemstudded Gorget), Strong Dice's Combo Points, the Cutlass and Whetstone Dice Points bonuses, the healing total (Healing Dice +3% of max Health, Shackles +5 per die in combos, and the stop at max Health), the Poison on Enemy total next to Attack, Regeneration's after-fight heal (9% of max Health), and The Feral's power (`Mult +1` for each 6 in attacks, for example 3 sixes and Golden Ring gave Mult 6 and 99 × 6 = 594 damage).
 - **Verified for the updater:** the GitHub check, the SHA-256 checksum, the release version check, the DLL swap with the old DLL loaded, and the failure cases, all on Windows. The in-game update button was tested in the real game menu: v1.10.0 installed, v1.10.1 on GitHub, the button swapped the DLL, and the next game start loaded v1.10.1 and removed the `.old` file. The Linux scripts were tested in Git Bash on Windows, not on Linux, Steam Deck, or Proton.
 - **Built for:** the current Steam PC build (game version 1.5.5295, Unity 6000.3.18f1). A game update can rename a game class. If that happens, rebuild so BepInEx regenerates the interop files, then fix the names in `src/`.
 

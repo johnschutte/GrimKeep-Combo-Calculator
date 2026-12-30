@@ -140,6 +140,9 @@ public sealed class CombatPreview
         state.Set(GameStat.Defense, baseDefense);
         state.MaxHealth = baseMaxHealth;
         state.HealingLines = preview.HealingLines;
+        // Character powers such as The Feral's "Mult +1 for each 6 in attacks"
+        // count the dice in the active attack combos that show a 6.
+        state.Set(GameStat.DiceWithPipValue6, attackPipCounts != null ? attackPipCounts[6] : 0);
         ProjectedState defenseState = null;
 
         StatusTotals statuses = new StatusTotals();
@@ -194,6 +197,10 @@ public sealed class CombatPreview
             // Dice abilities (for example, a Gold die's "+10 Gold when activated")
             // trigger at PipCount, before item activation.
             ProcessDiceAbilities(diceList, selectedDice, combos, im, state, preview, statuses, diceActivations);
+
+            // Character powers (for example, The Feral's Mult +1 for each 6 in
+            // attacks) activate like item abilities.
+            ProcessCharacterAbilities(player, im, selectedDice, combos, state, preview, statuses);
 
             ProcessSlots(im.activeItemSlots, selectedDice, combos, im, state, preview, false, statuses);
             ProcessSlots(im.activeConsumableItemSlots, selectedDice, combos, im, state, preview, false, statuses);
@@ -1025,6 +1032,166 @@ public sealed class CombatPreview
                     // A game update can change an effect type. Keep the lines
                     // we have instead of losing the whole overlay.
                 }
+            }
+        }
+    }
+
+    private static void ProcessCharacterAbilities(
+        PlayerHandler player,
+        ItemManager im,
+        Il2CppSystem.Collections.Generic.IReadOnlyList<Il2CppSystem.ValueTuple<DiceFace, int>> selectedDice,
+        Il2CppSystem.Collections.Generic.IReadOnlyList<Combo> combos,
+        ProjectedState state,
+        CombatPreview preview,
+        StatusTotals statuses)
+    {
+        Character character = null;
+        try
+        {
+            character = player != null ? player.characterData : null;
+        }
+        catch
+        {
+            character = null;
+        }
+
+        string characterName = "";
+        try
+        {
+            if (character != null)
+            {
+                characterName = character.CharacterNameDisplay;
+            }
+        }
+        catch
+        {
+        }
+
+        Il2CppSystem.Collections.Generic.List<Ability> hidden = null;
+        try
+        {
+            hidden = im != null ? im.hiddenAbilities : null;
+        }
+        catch
+        {
+            hidden = null;
+        }
+
+        if (hidden != null && hidden.Count > 0)
+        {
+            for (int i = 0; i < hidden.Count; i++)
+            {
+                ProcessCharacterAbility(hidden[i], characterName, selectedDice, combos, im, state, preview, statuses);
+            }
+
+            return;
+        }
+
+        // Fall back to the character's own power list when the combat item
+        // manager has not filled its hidden ability list yet.
+        Il2CppReferenceArray<Ability> powers = null;
+        try
+        {
+            powers = character != null ? character.specialAbilities : null;
+        }
+        catch
+        {
+            powers = null;
+        }
+
+        if (powers == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < powers.Length; i++)
+        {
+            ProcessCharacterAbility(powers[i], characterName, selectedDice, combos, im, state, preview, statuses);
+        }
+    }
+
+    private static void ProcessCharacterAbility(
+        Ability ability,
+        string characterName,
+        Il2CppSystem.Collections.Generic.IReadOnlyList<Il2CppSystem.ValueTuple<DiceFace, int>> selectedDice,
+        Il2CppSystem.Collections.Generic.IReadOnlyList<Combo> combos,
+        ItemManager im,
+        ProjectedState state,
+        CombatPreview preview,
+        StatusTotals statuses)
+    {
+        if (ability == null)
+        {
+            return;
+        }
+
+        CommonEnums.CombatState phase = ResolvePhase(ability);
+        bool defenseOnly = Contains(DefensePhases, phase);
+        if (!defenseOnly && !Contains(ActionPhases, phase))
+        {
+            // PlayerTurn and Initialize powers (for example, Giant's Bane and
+            // Underdog's Determination) are already part of the live Defense
+            // and status values, or apply after the fight, so they are not
+            // added again here.
+            return;
+        }
+
+        string sourceName = characterName;
+        try
+        {
+            string displayName = ability.DisplayNameDisplay;
+            if (!string.IsNullOrWhiteSpace(displayName))
+            {
+                sourceName = displayName.Trim();
+            }
+        }
+        catch
+        {
+        }
+
+        if (string.IsNullOrWhiteSpace(sourceName))
+        {
+            sourceName = "Character Power";
+        }
+
+        bool passes;
+        try
+        {
+            passes = EvaluateConditions(ability, phase, selectedDice, combos, im, statuses);
+        }
+        catch
+        {
+            return;
+        }
+
+        if (!passes || ability.effects == null)
+        {
+            return;
+        }
+
+        for (int e = 0; e < ability.effects.Length; e++)
+        {
+            ItemEffect effect = ability.effects[e];
+            if (effect == null)
+            {
+                continue;
+            }
+
+            try
+            {
+                if (defenseOnly)
+                {
+                    ProcessDefenseEffect(effect, sourceName, null, state, preview);
+                }
+                else
+                {
+                    ProcessActionEffect(effect, sourceName, state, preview, statuses, 1);
+                }
+            }
+            catch
+            {
+                // A game update can change an effect type. Keep the lines
+                // we have instead of losing the whole overlay.
             }
         }
     }
@@ -2025,6 +2192,8 @@ public sealed class CombatPreview
                 return count == 1 ? "selected die" : "selected dice";
             case GameStat.UnsubmittedDice:
                 return count == 1 ? "unselected die" : "unselected dice";
+            case GameStat.DiceWithPipValue6:
+                return count == 1 ? "die showing 6" : "dice showing 6";
             case GameStat.ActiveCombos:
                 return count == 1 ? "active combo" : "active combos";
             case GameStat.PlayerGold:
